@@ -1,0 +1,163 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+    .phrase-card { 
+        background: var(--card-bg); 
+        padding: 1.25rem; 
+        border-radius: 6px; 
+        margin-bottom: 1rem; 
+        border: 1px solid var(--border); 
+        position: relative; 
+    }
+    .text-display { margin: 0; font-size: 1.05rem; white-space: pre-wrap; cursor: pointer; }
+    .edit-area { 
+        width: 100%; 
+        height: 70px; 
+        display: none; 
+        margin-bottom: 0.5rem; 
+        font-family: inherit; 
+        font-size: 1.05rem;
+        padding: 8px;
+        box-sizing: border-box;
+        border: 1px solid var(--accent);
+        border-radius: 4px;
+    }
+    .edit-actions { display: none; gap: 0.5rem; }
+    
+    /* Elegant Floating Action Button (FAB) Setup */
+    .fab-container {
+        position: fixed;
+        bottom: 2.5rem;
+        right: 2.5rem;
+        z-index: 999;
+    }
+    .fab-btn {
+        background-color: var(--accent);
+        color: #ffffff;
+        border: none;
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        font-size: 28px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        transition: transform 0.2s ease, background-color 0.2s ease;
+    }
+    .fab-btn:hover {
+        transform: scale(1.05);
+        opacity: 0.95;
+    }
+    button.ui-btn { 
+        padding: 6px 14px; 
+        border: 1px solid var(--border); 
+        cursor: pointer; 
+        background: white; 
+        border-radius: 4px; 
+        font-size: 0.88rem;
+    }
+</style>
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+    <h2>Saved Phrases</h2>
+    <small style="color: gray; font-style: italic;">Double-click any snippet inline to manage or edit.</small>
+</div>
+
+<div id="phrases-container">
+    {% for phrase in phrases %}
+    <div class="phrase-card" id="phrase-{{ phrase.id }}" ondblclick="startEdit({{ phrase.id }})">
+        <p class="text-display" id="display-{{ phrase.id }}">{{ phrase.text }}</p>
+        <textarea class="edit-area" id="input-{{ phrase.id }}">{{ phrase.text }}</textarea>
+        <div class="edit-actions" id="actions-{{ phrase.id }}">
+            <button class="ui-btn" onclick="saveEdit({{ phrase.id }})" style="background: var(--accent); color: white; border: none;">Save</button>
+            <button class="ui-btn" onclick="cancelEdit({{ phrase.id }})">Cancel</button>
+            <button class="ui-btn" onclick="deletePhrase({{ phrase.id }})" style="color: #c94c4c; margin-left: auto;">Delete</button>
+        </div>
+    </div>
+    {% empty %}
+    <p id="empty-notice" style="color: gray;">No saved phrases found.</p>
+    {% endfor %}
+</div>
+
+<!-- Floating Action Button Layer -->
+<div class="fab-container">
+    <button class="fab-btn" onclick="createNewPhraseWindow()" title="Add New Phrase">+</button>
+</div>
+
+<script>
+    function startEdit(id) {
+        document.getElementById(`display-${id}`).style.display = 'none';
+        document.getElementById(`input-${id}`).style.display = 'block';
+        document.getElementById(`actions-${id}`).style.display = 'flex';
+    }
+
+    function cancelEdit(id) {
+        document.getElementById(`display-${id}`).style.display = 'block';
+        document.getElementById(`input-${id}`).style.display = 'none';
+        document.getElementById(`actions-${id}`).style.display = 'none';
+    }
+
+    function saveEdit(id) {
+        const newText = document.getElementById(`input-${id}`).value.trim();
+        if(!newText) return;
+        
+        fetch(`/api/phrase/${id}/`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: newText })
+        })
+        .then(res => res.json())
+        .then(data => {
+            document.getElementById(`display-${id}`).innerText = data.text;
+            cancelEdit(id);
+        });
+    }
+
+    function deletePhrase(id) {
+        if(confirm("Are you sure you want to delete this phrase?")) {
+            fetch(`/api/phrase/${id}/`, { method: 'DELETE' })
+            .then(() => { 
+                document.getElementById(`phrase-${id}`).remove(); 
+            });
+        }
+    }
+
+    function createNewPhraseWindow() {
+        const text = prompt("Enter your custom text snippet below:");
+        if (!text || !text.trim()) return;
+        
+        fetch('/api/phrase/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: text.trim(), story_id: null })
+        })
+        .then(res => res.json())
+        .then(data => {
+            const notice = document.getElementById('empty-notice');
+            if(notice) notice.remove();
+
+            const container = document.getElementById('phrases-container');
+            const newCard = document.createElement('div');
+            newCard.className = 'phrase-card';
+            newCard.id = `phrase-${data.id}`;
+            newCard.setAttribute('ondblclick', `startEdit(${data.id})`);
+            
+            newCard.innerHTML = `
+                <p class="text-display" id="display-${data.id}">${data.text}</p>
+                <textarea class="edit-area" id="input-${data.id}">${data.text}</textarea>
+                <div class="edit-actions" id="actions-${data.id}">
+                    <button class="ui-btn" onclick="saveEdit(${data.id})" style="background: var(--accent); color: white; border: none;">Save</button>
+                    <button class="ui-btn" onclick="cancelEdit(${data.id})">Cancel</button>
+                    <button class="ui-btn" onclick="deletePhrase(${data.id})" style="color: #c94c4c; margin-left: auto;">Delete</button>
+                </div>
+            `;
+            // Immediately insert onto the top of page
+            container.insertBefore(newCard, container.firstChild);
+        });
+    }
+</script>
+{% endblock %}
+
+

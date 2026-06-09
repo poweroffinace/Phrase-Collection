@@ -1,0 +1,143 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+    .meta-panel { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 1.5rem 0; background: var(--card-bg); padding: 1rem; border-radius: 4px; border: 1px solid var(--border); }
+    .meta-panel label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-size: 0.9rem; font-weight: 500; }
+    
+    /* Text pop-up UI Component */
+    #phrase-popup {
+        display: none; 
+        position: absolute; 
+        background: #ffffff; 
+        border: 1px solid var(--accent);
+        box-shadow: 0 4px 20px rgba(0,0,0,0.15); 
+        padding: 1rem; 
+        border-radius: 6px; 
+        z-index: 2000;
+        width: 300px;
+    }
+    #phrase-popup textarea { 
+        width: 100%; 
+        height: 80px; 
+        margin-bottom: 0.75rem; 
+        font-family: inherit; 
+        font-size: 0.95rem;
+        box-sizing: border-box; 
+        padding: 6px;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        resize: vertical;
+    }
+    .popup-buttons { display: flex; justify-content: flex-end; gap: 0.5rem; }
+    .popup-buttons button { 
+        border: 1px solid var(--border); 
+        padding: 6px 12px; 
+        cursor: pointer; 
+        border-radius: 4px; 
+        font-size: 0.85rem;
+        background: white;
+    }
+    .popup-buttons .btn-save { background: var(--accent); color: white; border: none; }
+</style>
+
+<h1>{{ item.title }}</h1>
+
+<div class="meta-panel">
+    <label><input type="checkbox" class="status-toggle" data-field="read" {% if item.read %}checked{% endif %}> Read</label>
+    <label><input type="checkbox" class="status-toggle" data-field="readlater" {% if item.readlater %}checked{% endif %}> Read Later</label>
+    <label><input type="checkbox" class="status-toggle" data-field="favourite" {% if item.favourite %}checked{% endif %}> Favourite</label>
+    {% if type == 'story' %}
+    <label><input type="checkbox" class="status-toggle" data-field="currentReading" {% if item.currentReading %}checked{% endif %}> Current Reading</label>
+    {% endif %}
+</div>
+
+<hr style="border: 0; border-top: 1px solid var(--border); margin: 2rem 0;">
+
+<div id="content-area" style="font-size: 1.15rem; line-height: 1.75; min-height: 200px;">
+    {{ item.text|safe }}
+</div>
+
+<div id="phrase-popup">
+    <textarea id="phrase-text"></textarea>
+    <div class="popup-buttons">
+        <button class="btn-save" id="save-phrase-btn">Save Phrase</button>
+        <button type="button" onclick="closePopup()">Cancel</button>
+    </div>
+</div>
+
+<script>
+    // Asynchronous property state toggling
+    document.querySelectorAll('.status-toggle').forEach(checkbox => {
+        checkbox.addEventListener('change', (e) => {
+            fetch(`/api/update-status/{{ type }}/{{ item.pk }}/`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ field: e.target.dataset.field, value: e.target.checked })
+            });
+        });
+    });
+
+    // Highlighter Phrase Logic
+    const contentArea = document.getElementById('content-area');
+    const popup = document.getElementById('phrase-popup');
+    const textarea = document.getElementById('phrase-text');
+
+    // Watch both mouseup and touchend for mobile devices/tablets
+    function handleSelection(e) {
+        const selection = window.getSelection();
+        const selectionText = selection.toString().trim();
+        
+        if (selectionText.length > 0 && selection.rangeCount > 0) {
+            const range = selection.getRangeAt(0);
+            const rect = range.getBoundingClientRect();
+            
+            textarea.value = selectionText;
+            popup.style.display = 'block';
+            
+            // Position the popup right below the selected text highlight block
+            popup.style.top = `${rect.bottom + window.scrollY + 10}px`;
+            popup.style.left = `${rect.left + window.scrollX}px`;
+        }
+    }
+
+    contentArea.addEventListener('mouseup', handleSelection);
+    contentArea.addEventListener('touchend', handleSelection);
+
+    // Close popup if clicking empty space outside the panel
+    document.addEventListener('mousedown', (e) => {
+        if (popup.style.display === 'block' && !popup.contains(e.target) && !contentArea.contains(e.target)) {
+            closePopup();
+        }
+    });
+
+    function closePopup() { 
+        popup.style.display = 'none'; 
+        window.getSelection().removeAllRanges(); 
+    }
+
+    document.getElementById('save-phrase-btn').addEventListener('click', () => {
+        const payload = {
+            text: textarea.value,
+            story_id: "{{ type }}" === "story" ? parseInt("{{ item.pk }}") : null
+        };
+
+        fetch('/api/phrase/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        })
+        .then(res => {
+            if (!res.ok) throw new Error('Network validation mismatch');
+            return res.json();
+        })
+        .then(() => { 
+            alert("Phrase Saved Successfully!"); 
+            closePopup(); 
+        })
+        .catch(err => {
+            console.error(err);
+            alert("Failed to save phrase.");
+        });
+    });
+</script>
+{% endblock %}

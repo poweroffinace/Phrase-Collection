@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>All Stories</h2>
+{% for story in stories %}
+    <a href="{% url 'story_detail' story.pk %}" class="list-item">
+        <strong>{{ story.title }}</strong>
+    </a>
+{% empty %}
+    <p>No stories compiled.</p>
+{% endfor %}
+{% endblock %}

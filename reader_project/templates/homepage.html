@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Current Readings</h2>
+{% if current_readings %}
+    {% for story in current_readings %}
+        <a href="{% url 'story_detail' story.pk %}" class="list-item">📖 {{ story.title }}</a>
+    {% endfor %}
+{% else %}
+    <p style="color: gray;">No active readings right now.</p>
+{% endif %}
+
+<h2 style="margin-top: 3rem;">Random Snippets (Phrases)</h2>
+<div style="background: var(--card-bg); padding: 1rem; border-radius: 6px; border: 1px solid var(--border);">
+    {% for phrase in random_phrases %}
+        <p style="font-style: italic; border-left: 3px solid var(--accent); padding-left: 10px; margin: 1rem 0;">
+            "{{ phrase.text }}"
+        </p>
+    {% empty %}
+        <p style="color: gray;">No phrases saved yet.</p>
+    {% endfor %}
+</div>
+{% endblock %}

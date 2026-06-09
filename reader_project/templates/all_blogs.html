@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>All Blogs</h2>
+{% for blog in blogs %}
+    <a href="{% url 'blog_detail' blog.pk %}" class="list-item">
+        <strong>{{ blog.title }}</strong> <br>
+        <small style="color:gray;">Link: {{ blog.link }}</small>
+    </a>
+{% empty %}
+    <p>No blogs compiled.</p>
+{% endfor %}
+{% endblock %}
